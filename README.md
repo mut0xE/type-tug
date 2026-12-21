@@ -110,9 +110,11 @@ npm run dev                         # http://localhost:3000
 ```
 
 Players need only devnet SOL: the stake itself plus fees, rent and the session
-top-up. Stakes are native SOL held by the room's escrow PDA. To pin
-rooms to a region, set `NEXT_PUBLIC_ER_VALIDATOR` to that ER's validator identity;
-otherwise the delegation program's default applies. The client never hardcodes an
+top-up. Stakes are native SOL held by the room's escrow PDA. Rooms are
+delegated to the ER with the lowest round trip among those the router lists
+(`getRoutes`), checked against each ER's own `getIdentity`. To pin rooms to one
+region, set `NEXT_PUBLIC_ER_ENDPOINT` (e.g. `https://devnet-as.magicblock.app/`);
+its validator identity is still read at runtime, never hardcoded. The client never hardcodes an
 ER: it asks the router (`getDelegationStatus`) and uses the returned `fqdn`.
 
 ### Local smoke test (base layer)
