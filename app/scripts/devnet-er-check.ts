@@ -34,8 +34,9 @@ const { AnchorProvider, BN, Program, Wallet } = anchor;
 const { SessionTokenManager } = gum as any;
 
 const BASE = process.env.BASE_RPC ?? "https://rpc.magicblock.app/devnet";
-const ROUTER = "https://devnet-router.magicblock.app/";
-const VALIDATOR = new PublicKey(process.env.ER_VALIDATOR ?? "MAS1Dt9qreoRMQ14YQuhg8UTZMMzDdKhmkZMECCzk57"); // devnet-as
+const ROUTER = process.env.ROUTER_RPC ?? "https://devnet-router.magicblock.app/";
+/** Optional ER to test against, e.g. https://devnet-as.magicblock.app/. Unset: fastest ER the router lists. */
+const ER_ENDPOINT = process.env.ER_ENDPOINT;
 const STATE_FILE = process.env.STATE_FILE ?? "/tmp/tug-devnet-check.json";
 const EPHEMERAL_VRF_QUEUE = new PublicKey("5hBR571xnXppuCPveTrctfTU7tJLSN94nq7kv7FRK5Tc");
 const HYDRA_EPH = new PublicKey("eHyd5BU8QffvHi4GnXwxrK4WpS7pM2x9UGKHBWii7mf");
@@ -102,6 +103,38 @@ async function routerStatus(a: PublicKey) {
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getDelegationStatus", params: [a.toBase58()] }),
   }).then((r) => r.json());
   return r.result as { isDelegated: boolean; fqdn?: string } | undefined;
+}
+
+async function jsonRpc<T>(url: string, method: string, params: unknown[] = []): Promise<T> {
+  const r = await fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    signal: AbortSignal.timeout(5_000),
+  }).then((r) => r.json());
+  if (r.error) throw new Error(`${method} @ ${url}: ${r.error.message}`);
+  return r.result as T;
+}
+
+/** Validator identity read at runtime: the pinned ER's own, or the fastest router-listed ER whose identity matches. */
+async function discoverValidator(): Promise<PublicKey> {
+  if (ER_ENDPOINT) return new PublicKey((await jsonRpc<{ identity: string }>(ER_ENDPOINT, "getIdentity")).identity);
+  const routes = await jsonRpc<{ identity: string; fqdn: string }[]>(ROUTER, "getRoutes");
+  const probes = await Promise.all(
+    routes.map(async (r) => {
+      const t0 = performance.now();
+      try {
+        const { identity } = await jsonRpc<{ identity: string }>(r.fqdn, "getIdentity");
+        return identity === r.identity ? { r, ms: performance.now() - t0 } : null;
+      } catch {
+        return null;
+      }
+    }),
+  );
+  const best = probes.filter((p) => p !== null).sort((a, b) => a!.ms - b!.ms)[0];
+  if (!best) throw new Error("no reachable ER from router getRoutes");
+  console.log(`ER: ${best.r.fqdn} (${best.r.identity}, ${best.ms.toFixed(0)} ms)`);
+  return new PublicKey(best.r.identity);
 }
 
 async function sessionFor(player: Keypair) {
@@ -194,9 +227,10 @@ async function openRoom(cfg: { config: PublicKey }, a: Keypair, bb: Keypair, roo
       profile: pda(b("profile"), bb.publicKey.toBuffer()),
     })
     .instruction();
+  const validator = await discoverValidator();
   const delegate = await program.methods
     .delegateRoom(a.publicKey, roomId)
-    .accountsPartial({ payer: bb.publicKey, room, escrow, validator: VALIDATOR })
+    .accountsPartial({ payer: bb.publicKey, room, escrow, validator })
     .instruction();
   const sig = await sendBase([sb.ix, join, delegate], [bb, sb.signer]);
   log(`room ${room.toBase58()} created, joined and delegated (${sig.slice(0, 10)}…)`);
