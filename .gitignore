@@ -1,0 +1,20 @@
+target/
+!target/idl/
+!target/types/
+node_modules/
+.anchor/
+test-ledger/
+.DS_Store
+.env*.local
+# Program deploy key: back it up separately; losing it changes the program ID.
+target/deploy/*.json
+
+# AI assistant / agent files and local notes: never commit
+.claude/
+.agents/
+skills-lock.json
+CLAUDE.md
+**/CLAUDE.md
+AGENTS.md
+**/AGENTS.md
+docs/
