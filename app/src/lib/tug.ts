@@ -10,9 +10,9 @@ import {
 import { EPHEMERAL_VAULT_ID, MAGIC_PROGRAM_ID } from "@magicblock-labs/ephemeral-rollups-sdk";
 import idl from "@/idl/typing_tug.json";
 import type { TypingTug } from "@/idl/typing_tug";
-import { baseConnection } from "./er";
+import { baseConnection, pickValidator } from "./er";
 import { layerOf, reportTx } from "./txfeed";
-import { ER_VALIDATOR, PROGRAM_ID } from "./config";
+import { PROGRAM_ID } from "./config";
 
 export const HYDRA_EPHEMERAL_ID = new PublicKey("eHyd5BU8QffvHi4GnXwxrK4WpS7pM2x9UGKHBWii7mf");
 /** Delegated VRF queue: requests made on the ER must use it. */
@@ -156,7 +156,7 @@ export async function joinRoomIx(player: PublicKey, room: PublicKey) {
     .instruction();
 }
 
-/** Base layer. Locks escrow and delegates the room to the ER. */
+/** Base layer. Locks escrow and delegates the room to the ER picked at runtime (see `pickValidator`). */
 export async function delegateRoomIx(payer: PublicKey, room: PublicKey, r: Pick<RoomState, "creator" | "roomId">) {
   return tugProgram()
     .methods.delegateRoom(r.creator, r.roomId)
@@ -164,7 +164,7 @@ export async function delegateRoomIx(payer: PublicKey, room: PublicKey, r: Pick<
       payer,
       room,
       escrow: escrowPda(room),
-      validator: ER_VALIDATOR,
+      validator: await pickValidator(),
     })
     .instruction();
 }

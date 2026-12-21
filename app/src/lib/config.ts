@@ -5,10 +5,12 @@ import idl from "@/idl/typing_tug.json";
 export const BASE_RPC = process.env.NEXT_PUBLIC_BASE_RPC ?? "https://rpc.magicblock.app/devnet";
 /** Router: tells us which ER a delegated account lives on (`getDelegationStatus`). */
 export const ROUTER_RPC = process.env.NEXT_PUBLIC_ROUTER_RPC ?? "https://devnet-router.magicblock.app/";
-/** Optional ER validator identity to pin rooms to one region (closest to your players). */
-export const ER_VALIDATOR = process.env.NEXT_PUBLIC_ER_VALIDATOR
-  ? new PublicKey(process.env.NEXT_PUBLIC_ER_VALIDATOR)
-  : null;
+/**
+ * Optional ER endpoint to pin rooms to, e.g. https://devnet-as.magicblock.app/.
+ * Its validator identity is read from the endpoint at runtime (`getIdentity`).
+ * Unset: the client picks the fastest ER the router lists.
+ */
+export const ER_ENDPOINT = process.env.NEXT_PUBLIC_ER_ENDPOINT || null;
 
 /** Stakes are native SOL, stored on chain in lamports. */
 export const STAKE_DECIMALS = 9;
