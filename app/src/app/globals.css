@@ -1,0 +1,11 @@
+@import "tailwindcss";
+
+@theme {
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --color-team-a: #38bdf8;
+  --color-team-b: #f472b6;
+}
+
+body {
+  @apply bg-zinc-950 text-zinc-100 antialiased;
+}
