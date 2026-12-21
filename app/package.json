@@ -1,0 +1,39 @@
+{
+  "name": "typing-tug-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.10.0"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "sync-idl": "cp ../target/idl/typing_tug.json src/idl/typing_tug.json && cp ../target/types/typing_tug.ts src/idl/typing_tug.ts",
+    "init-chain": "node --env-file=.env.local scripts/init-chain.ts",
+    "smoke-localnet": "node scripts/smoke-localnet.ts"
+  },
+  "dependencies": {
+    "@coral-xyz/anchor": "0.32.1",
+    "@magicblock-labs/ephemeral-rollups-sdk": "0.18.2",
+    "@magicblock-labs/gum-sdk": "3.0.10",
+    "@solana/spl-token": "0.4.15",
+    "@solana/wallet-adapter-react": "0.15.40",
+    "@solana/wallet-adapter-react-ui": "0.9.40",
+    "@solana/web3.js": "1.99.0",
+    "buffer": "^6.0.3",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "5.9.3"
+  }
+}
