@@ -17,4 +17,5 @@ CLAUDE.md
 **/CLAUDE.md
 AGENTS.md
 **/AGENTS.md
-docs/
+docs/*
+!docs/architecture.md
