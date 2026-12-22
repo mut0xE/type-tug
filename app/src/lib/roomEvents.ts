@@ -36,6 +36,12 @@ export type RoomEvent = {
   detail: string;
   /** The escrow's latest transaction is this event's signature (payouts). */
   escrowSig?: boolean;
+  /**
+   * Where the transaction behind the event lives: the room's history on this
+   * layer, narrowed to these program instructions (any, if left out) and, when
+   * set, to transactions that include this account.
+   */
+  tx?: { layer: Layer; ix?: string[]; account?: string };
 };
 
 const ropeText = (rope: number) => (rope > 0 ? `+${rope}` : `${rope}`);
@@ -53,6 +59,7 @@ export function roomEvents(prev: RoomSnapshot, next: RoomSnapshot): RoomEvent[] 
         key: `joined#${s}`,
         label: "player joined",
         layer: "base",
+        tx: { layer: "base", ix: ["JoinRoom", "CreateRoom"], account: r.players[s].toBase58() },
         detail: `${shortAddr(r.players[s].toBase58())} took seat ${seatLabel(r, s)} and deposited ${fmtStake(
           r.stake.toNumber(),
         )} into the escrow (${joinedCount(r)}/${playerCount(r)}).`,
@@ -60,7 +67,13 @@ export function roomEvents(prev: RoomSnapshot, next: RoomSnapshot): RoomEvent[] 
     }
   }
   if (p.status === RoomStatus.Open && r.status === RoomStatus.Ready) {
-    out.push({ key: "ready", label: "room full", layer: "base", detail: "Every seat is filled and paid." });
+    out.push({
+      key: "ready",
+      label: "room full",
+      layer: "base",
+      detail: "Every seat is filled and paid.",
+      tx: { layer: "base", ix: ["JoinRoom"] },
+    });
   }
 
   // ── handover to the rollup ──
@@ -69,6 +82,8 @@ export function roomEvents(prev: RoomSnapshot, next: RoomSnapshot): RoomEvent[] 
       key: "delegated",
       label: "delegated to rollup",
       layer: "er",
+      // The last seat's join transaction delegates the room, on Solana.
+      tx: { layer: "base", ix: ["DelegateRoom"] },
       detail: "The room now runs on the Ephemeral Rollup. The stakes stay locked in the escrow on Solana.",
     });
   }
@@ -79,6 +94,7 @@ export function roomEvents(prev: RoomSnapshot, next: RoomSnapshot): RoomEvent[] 
       key: "live",
       label: "match started",
       layer: "er",
+      tx: { layer: "er", ix: ["StartMatch"] },
       detail: `Clock started (${r.durationSecs / 60} min). Hydra crank ${shortAddr(
         r.crank.toBase58(),
       )} created: it runs tick about every second to check the timer and idle players.`,
@@ -91,6 +107,7 @@ export function roomEvents(prev: RoomSnapshot, next: RoomSnapshot): RoomEvent[] 
       key: `words#${r.round}`,
       label: `VRF words · round ${r.round}`,
       layer: "er",
+      tx: { layer: "er", ix: ["ConsumeWords"] },
       detail: `MagicBlock's VRF oracle answered with verified randomness; drawn from the word list: ${words.join(", ")}.`,
     });
   }
@@ -104,6 +121,7 @@ export function roomEvents(prev: RoomSnapshot, next: RoomSnapshot): RoomEvent[] 
           key: `lane#${round}#${lane}`,
           label: `lane ${lane + 1} won`,
           layer: "er",
+          tx: { layer: "er", ix: ["SubmitWord"] },
           detail: `${teamName(r.laneWinner[lane])} took lane ${lane + 1} in round ${round}. Rope now ${ropeText(r.rope)}.`,
         });
       }
@@ -116,6 +134,7 @@ export function roomEvents(prev: RoomSnapshot, next: RoomSnapshot): RoomEvent[] 
         key: `forfeit#${s}`,
         label: "player forfeited",
         layer: "er",
+        tx: { layer: "er", ix: ["Tick"] },
         detail: `${shortAddr(r.players[s].toBase58())} (seat ${seatLabel(r, s)}, lane ${
           laneOf(r, s) + 1
         }) was idle for 30 s; the Hydra crank marked them out.`,
@@ -123,7 +142,13 @@ export function roomEvents(prev: RoomSnapshot, next: RoomSnapshot): RoomEvent[] 
     }
   }
   if (p.status !== RoomStatus.Finished && r.status === RoomStatus.Finished) {
-    out.push({ key: "finished", label: "match over", layer: "er", detail: endReason(r) });
+    out.push({
+      key: "finished",
+      label: "match over",
+      layer: "er",
+      detail: endReason(r),
+      tx: { layer: "er", ix: ["SubmitWord", "Tick"] },
+    });
   }
 
   // ── back to Solana ──
@@ -132,6 +157,8 @@ export function roomEvents(prev: RoomSnapshot, next: RoomSnapshot): RoomEvent[] 
       key: "undelegated",
       label: "undelegated to Solana",
       layer: "base",
+      // The validator's commit + undelegate is the room's latest Solana transaction.
+      tx: { layer: "base" },
       detail: "The validator committed the final room state to Solana and handed the room back to the program. The crank was cancelled by finalize.",
     });
   }

@@ -5,7 +5,8 @@ import { Connection, PublicKey, TransactionInstruction } from "@solana/web3.js";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { GetCommitmentSignature } from "@magicblock-labs/ephemeral-rollups-sdk";
 import { baseConnection, erConnectionFor } from "@/lib/er";
-import { reportEvent, reportTx } from "@/lib/txfeed";
+import { patchTx, reportEvent, reportTx } from "@/lib/txfeed";
+import { findEventSig } from "@/lib/eventSig";
 import { roomEvents, RoomSnapshot } from "@/lib/roomEvents";
 import { loadSession, Session } from "@/lib/session";
 import {
@@ -49,6 +50,8 @@ export function useRoom(room: PublicKey) {
   const backOnBaseAt = useRef<number | null>(null);
   const lastSnapshot = useRef<RoomSnapshot | null>(null);
   const reported = useRef<Set<string>>(new Set());
+  /** Signatures already linked to an event, per event kind ("lane", "words", …). */
+  const usedSigs = useRef<Record<string, Set<string>>>({});
 
   const note = useCallback((m: string) => setLog((l) => [`${new Date().toLocaleTimeString()} ${m}`, ...l].slice(0, 30)), []);
   const session: Session | null = publicKey ? loadSession(publicKey) : null;
@@ -202,7 +205,22 @@ export function useRoom(room: PublicKey) {
       reported.current.add(ev.key);
       note(`◆ ${ev.label}: ${ev.detail}`);
       const rpc = ev.layer === "er" && er.current ? er.current.rpcEndpoint : baseConnection.rpcEndpoint;
-      if (ev.escrowSig) {
+      if (ev.tx) {
+        // Show the event now; add its explorer link once the transaction is found.
+        const conn = ev.tx.layer === "er" ? er.current : baseConnection;
+        const id = reportEvent(ev.label, ev.layer, rpc, ev.detail);
+        if (conn) {
+          const group = ev.key.split("#")[0];
+          findEventSig(conn, room, ev.tx, usedSigs.current[group] ?? new Set())
+            .then((sig) => {
+              if (!sig) return;
+              (usedSigs.current[group] ??= new Set()).add(sig);
+              // The link opens where the transaction lives, which can differ from the badge.
+              patchTx(id, { sig, layer: ev.tx!.layer, rpc: conn.rpcEndpoint });
+            })
+            .catch(() => {});
+        }
+      } else if (ev.escrowSig) {
         // The payout/refund is the escrow's most recent transaction.
         baseConnection
           .getSignaturesForAddress(escrowPda(room), { limit: 1 })

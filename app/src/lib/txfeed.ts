@@ -36,14 +36,23 @@ export function subscribeTx(fn: (all: TxEntry[]) => void): () => void {
   return () => listeners.delete(fn);
 }
 
-export function reportTx(e: Omit<TxEntry, "id" | "at">): void {
-  entries = [{ ...e, id: nextId++, at: Date.now() }, ...entries].slice(0, MAX);
+export function reportTx(e: Omit<TxEntry, "id" | "at">): number {
+  const id = nextId++;
+  entries = [{ ...e, id, at: Date.now() }, ...entries].slice(0, MAX);
+  listeners.forEach((fn) => fn(entries));
+  return id;
+}
+
+/** Fill in a reported entry later, e.g. once an event's signature is found. */
+export function patchTx(id: number, patch: Partial<Omit<TxEntry, "id" | "at">>): void {
+  if (!entries.some((e) => e.id === id)) return;
+  entries = entries.map((e) => (e.id === id ? { ...e, ...patch } : e));
   listeners.forEach((fn) => fn(entries));
 }
 
-/** Record something that happened on chain without this tab sending it. */
-export function reportEvent(label: string, layer: TxLayer, rpc: string, detail: string, sig?: string): void {
-  reportTx({ label, layer, rpc, detail, sig, kind: "event" });
+/** Record something that happened on chain without this tab sending it. Returns its entry id. */
+export function reportEvent(label: string, layer: TxLayer, rpc: string, detail: string, sig?: string): number {
+  return reportTx({ label, layer, rpc, detail, sig, kind: "event" });
 }
 
 /** Classify a connection: anything that is not the base RPC is an ER. */
