@@ -1,9 +1,6 @@
 import { NextResponse } from "next/server";
-import { utils } from "@coral-xyz/anchor";
-import { baseConnection } from "@/lib/er";
-import { decodeRoom, joinedCount, RoomStatus } from "@/lib/tug";
-import { PROGRAM_ID } from "@/lib/config";
-import idl from "@/idl/typing_tug.json";
+import { joinedCount, RoomStatus } from "@/lib/tug";
+import { scanRooms } from "@/lib/roomScan";
 
 export type RoomRow = {
   pubkey: string;
@@ -15,25 +12,12 @@ export type RoomRow = {
   fill_deadline: number;
 };
 
-const ROOM_DISCRIMINATOR = utils.bytes.bs58.encode(
-  Buffer.from(idl.accounts.find((a) => a.name === "Room")!.discriminator),
-);
-
 /** GET: open, unexpired rooms for the lobby, read straight from the program's accounts. */
 export async function GET() {
   try {
-    const accounts = await baseConnection.getProgramAccounts(PROGRAM_ID, {
-      filters: [{ memcmp: { offset: 0, bytes: ROOM_DISCRIMINATOR } }],
-    });
     const now = Date.now() / 1000;
     const rooms: RoomRow[] = [];
-    for (const { pubkey, account } of accounts) {
-      let r;
-      try {
-        r = decodeRoom(account.data);
-      } catch {
-        continue;
-      }
+    for (const { pubkey, r } of await scanRooms()) {
       if (r.status !== RoomStatus.Open || r.fillDeadline.toNumber() <= now) continue;
       rooms.push({
         pubkey: pubkey.toBase58(),
