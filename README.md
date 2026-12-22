@@ -131,6 +131,18 @@ This covers the word list, create/join, escrow custody, rejected inputs and
 `delegate_room` against the real delegation program. It cannot cover anything that
 runs on the ER.
 
+### Deploy (Vercel)
+
+The client is a plain Next.js app with no database: the lobby and history
+routes read Room accounts straight from the program.
+
+1. Import the repo and set **Root Directory** to `app`.
+2. Node 24.x (from `engines` in `app/package.json`).
+3. Environment variables are optional; unset, they fall back to the devnet
+   defaults: `NEXT_PUBLIC_BASE_RPC`, `NEXT_PUBLIC_ROUTER_RPC`,
+   `NEXT_PUBLIC_ER_ENDPOINT`. Never add `ADMIN_KEYPAIR`: it is for
+   `scripts/init-chain.ts` only.
+
 ## Status: what is verified and what is not
 
 | Part | State |
